@@ -1,0 +1,10 @@
+.DS_Store
+
+# .claude: ignore loose root files, keep all folders
+.claude/*
+!.claude/*/
+
+# plans and build summaries: keep only the folder, not the contents
+.claude/plans/*
+.claude/build_summaries/*
+!.claude/**/.gitkeep

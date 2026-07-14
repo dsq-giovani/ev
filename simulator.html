@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>EV Charger Lot — Animated Simulation v4</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic', Roboto, sans-serif; max-width: 1020px; margin: 20px auto; color: #1a1a2e; background: #fff; }
+  * { box-sizing: border-box; }
+  h1 { font-size: 19px; margin: 0 0 2px 0; }
+  .subtitle { font-size: 12.5px; color: #6b7290; margin-bottom: 12px; }
+  .topbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; padding: 10px 12px; background: #f4f6fb; border-radius: 12px; }
+  .clock { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; color: #2b3a67; background: #fff; padding: 6px 12px; border-radius: 8px; border: 1px solid #dbe2f0; }
+  button { cursor: pointer; border: none; border-radius: 8px; padding: 7px 11px; font-size: 12.5px; font-weight: 600; transition: transform .1s; font-family: inherit; }
+  button:active { transform: scale(0.96); }
+  .btn-primary { background: #3b5bdb; color: white; }
+  .btn-secondary { background: #e7ebf7; color: #2b3a67; }
+  .btn-spawn { background: #12b886; color: white; }
+  .btn-illegal { background: #e64980; color: white; }
+  .speedgrp { display: flex; gap: 4px; }
+  .speedgrp button.active { background: #2b3a67; color: white; }
+  .langgrp { display: flex; gap: 4px; margin-left: auto; }
+  .langgrp button.active { background: #2b3a67; color: white; }
+ 
+  #lot { position: relative; width: 1000px; height: 500px; background: #4a4f5c; border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
+  .spot-zone { position: absolute; top: 52px; width: 132px; height: 118px; border: 2px dashed rgba(255,255,255,0.45); border-radius: 8px; transition: all .3s; }
+  .spot-zone .spot-label { position: absolute; bottom: 3px; left: 0; right: 0; text-align: center; font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,0.85); }
+  .spot-zone.hold { border-color: #ffd43b; background: rgba(255,212,59,0.14); border-style: solid; }
+  .spot-zone.resv-soon { border-color: rgba(255,212,59,0.7); border-style: dashed; }
+  .spot-zone.illegal { border-color: #ff6b9d; background: rgba(230,73,140,0.15); border-style: solid; }
+  .spot-zone.charging { border-color: #38d9a9; border-style: solid; }
+  .spot-zone.charging.resv-soon { box-shadow: inset 0 0 0 3px rgba(255,212,59,0.5); }
+ 
+  .charger-unit { position: absolute; top: 14px; width: 30px; height: 32px; background: #2b3a67; border-radius: 5px; border: 2px solid #1d2947; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .charger-light { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); width: 10px; height: 10px; border-radius: 50%; background: #555; border: 1.5px solid #222; }
+  .charger-light.green { background: #40e070; box-shadow: 0 0 8px #40e070; }
+  .charger-light.yellow { background: #ffd43b; box-shadow: 0 0 8px #ffd43b; animation: blinkY 1s infinite; }
+  .charger-light.yellowdim { background: #a08a2e; box-shadow: 0 0 4px rgba(255,212,59,0.4); }
+  .charger-light.red { background: #ff4d6d; box-shadow: 0 0 10px #ff4d6d; animation: blinkR .6s infinite; }
+  @keyframes blinkY { 50% { opacity: .35; } }
+  @keyframes blinkR { 50% { opacity: .25; } }
+ 
+  .station-lcd { position: absolute; top: 176px; width: 132px; height: 44px; background: #10131c; border: 2px solid #262c3d; border-radius: 6px; padding: 3px 6px; font-family: 'SF Mono', Menlo, Consolas, monospace; z-index: 4; }
+  .lcd-line { font-size: 9px; line-height: 1.4; white-space: nowrap; overflow: hidden; }
+  .lcd-now { color: #4ef0a8; }
+  .lcd-next { color: #ffd43b; }
+  .lcd-alert { color: #ff6b9d; animation: blinkR 1s infinite; }
+  .lcd-dim { color: #4a5470; }
+  .lcd-tier { position: absolute; top: -14px; right: 2px; font-size: 8px; color: rgba(255,255,255,0.5); font-weight: 700; }
+ 
+  .lane { position: absolute; left: 0; right: 0; top: 252px; height: 70px; background: #3a3f4b; }
+  .lane-dash { position: absolute; left: 0; right: 0; top: 286px; height: 3px; background: repeating-linear-gradient(90deg, #cfd3dd 0 26px, transparent 26px 52px); opacity: .5; }
+  .entrance-label, .exit-label { position: absolute; top: 262px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.6); letter-spacing: .06em; }
+  .entrance-label { left: 10px; } .exit-label { right: 10px; }
+ 
+  .queue-zone { position: absolute; left: 20px; top: 358px; width: 640px; height: 122px; border: 2px dashed rgba(255,255,255,0.25); border-radius: 10px; }
+  .queue-zone .q-label { position: absolute; top: 4px; left: 10px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.55); letter-spacing: .04em; }
+  .queue-zone .q-rule { position: absolute; top: 4px; right: 10px; font-size: 9px; color: rgba(255,255,255,0.4); text-align: right; max-width: 320px; }
+ 
+  .konbini { position: absolute; right: 24px; top: 358px; width: 200px; height: 122px; background: #5d6472; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: rgba(255,255,255,0.75); font-size: 11px; font-weight: 700; text-align: center; }
+  .konbini span { font-size: 26px; }
+ 
+  .car { position: absolute; width: 48px; height: 26px; border-radius: 7px; transition: transform .4s; z-index: 10; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.4); border: 2px solid rgba(0,0,0,0.25); }
+  .car .cid { font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.95); text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+  .car::before { content:''; position: absolute; left: 7px; top: 4px; bottom: 4px; width: 12px; background: rgba(255,255,255,0.35); border-radius: 3px; }
+  .car-reserved  { background: #3b5bdb; }
+  .car-walkup    { background: #12b886; }
+  .car-nonev     { background: #868e96; }
+  .car-evidle    { background: #9c36b5; }
+  .car-stealer   { background: #f76707; }
+  .soc-pill { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 8px; background: rgba(0,0,0,0.7); color: #fff; white-space: nowrap; font-family: 'SF Mono', Menlo, monospace; }
+  .soc-pill .socbar { display: inline-block; width: 24px; height: 4px; background: #444; border-radius: 2px; margin-left: 3px; vertical-align: middle; overflow: hidden; }
+  .soc-pill .socfill { display: block; height: 100%; border-radius: 2px; }
+  .car .zzz { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 11px; opacity: .9; }
+  .clear-btn { position: absolute; z-index: 20; font-size: 9px; padding: 2px 6px; background: #fff; color: #c92a2a; border: 1px solid #c92a2a; }
+  .qbadge { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 8.5px; font-weight: 800; padding: 1px 6px; border-radius: 8px; background: #ffd43b; color: #5c4400; white-space: nowrap; }
+ 
+  .panels { display: grid; grid-template-columns: 1fr 1.5fr; gap: 12px; }
+  .panel { background: #f8f9fc; border-radius: 12px; padding: 10px 12px; }
+  .panel h4 { margin: 0 0 8px 0; font-size: 11.5px; color: #495273; text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; align-items: center; }
+  .expand-btn { font-size: 10px; padding: 3px 8px; background: #e7ebf7; color: #2b3a67; text-transform: none; letter-spacing: 0; }
+  .log { height: 165px; overflow-y: auto; font-size: 11.5px; line-height: 1.5; transition: height .25s; }
+  .log.expanded { height: 480px; }
+  .log-line { padding: 2px 0; border-bottom: 1px dashed #e8eaf2; }
+  .tag { display: inline-block; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-right: 5px; }
+  .tag-lock { background: #d0ebff; color: #1864ab; }
+  .tag-alert { background: #ffe3e3; color: #c92a2a; }
+  .tag-wait { background: #fff3bf; color: #997404; }
+  .tag-ok { background: #d3f9d8; color: #2b8a3e; }
+  .legend { font-size: 11px; color: #495273; }
+  .chip { display: inline-block; width: 20px; height: 11px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+ 
+<h1 data-i18n="title">EV Charger Lot — Animated Simulation</h1>
+<div class="subtitle" data-i18n="subtitle">Two-phase reservations: a reserved spot stays open to walk-ins until 5–10 min before arrival (the "hold margin"), then the yellow light protects it. Reservations are prioritized in the queue but never 100% guaranteed — soft enforcement only.</div>
+ 
+<div class="topbar">
+  <button class="btn-primary" id="playBtn" data-i18n="play">▶ Play</button>
+  <button class="btn-secondary" id="resetBtn" data-i18n="reset">↺ Reset</button>
+  <button class="btn-spawn" id="spawnReserveBtn" data-i18n="addResv">+ Reservation</button>
+  <button class="btn-spawn" id="spawnWalkupBtn" data-i18n="addWalkup">+ Walk-up EV</button>
+  <button class="btn-illegal" id="spawnIllegalBtn" data-i18n="addIllegal">+ Illegal park</button>
+  <div class="clock" id="clock">Day 1, 00:00</div>
+  <div class="speedgrp">
+    <button data-speed="1" class="speedBtn">1x</button>
+    <button data-speed="5" class="speedBtn active">5x</button>
+    <button data-speed="20" class="speedBtn">20x</button>
+  </div>
+  <div class="langgrp">
+    <button data-lang="en" class="langBtn active">EN</button>
+    <button data-lang="ja" class="langBtn">日本語</button>
+  </div>
+</div>
+ 
+<div id="lot">
+  <div class="lane"></div>
+  <div class="lane-dash"></div>
+  <div class="entrance-label" data-i18n="entrance">⟶ ENTRANCE</div>
+  <div class="exit-label" data-i18n="exit">EXIT ⟶</div>
+  <div class="queue-zone">
+    <div class="q-label" data-i18n="queueLabel">WAITLIST QUEUE</div>
+    <div class="q-rule" data-i18n="queueRule">priority: displaced resv → resv → walk-in (FIFO)</div>
+  </div>
+  <div class="konbini"><span>🏪</span><span data-i18n="konbini">Konbini (site owner)</span></div>
+</div>
+ 
+<div class="panels">
+  <div class="panel">
+    <h4 data-i18n="legendTitle">Legend — reservation lifecycle</h4>
+    <div class="legend" style="display:flex; flex-direction:column; gap:5px;">
+      <span data-i18n="legend1">🟡-dashed border + dim light = reserved, still OPEN — walk-ins may charge here until hold begins</span>
+      <span data-i18n="legend2">🟡 solid + blinking light = HOLD (last 5–10 min before arrival) — protected, walk-ins redirected</span>
+      <span data-i18n="legend3">🟢 = charging · 🔴 = illegal occupation alert</span>
+      <span style="margin-top:3px;"><span class="chip" style="background:#3b5bdb"></span><span data-i18n="legendR">Reserved EV</span> · <span class="chip" style="background:#12b886"></span><span data-i18n="legendW">Walk-up</span> · <span class="chip" style="background:#f76707"></span><span data-i18n="legendX">Unaware car in a held spot</span> · <span class="chip" style="background:#868e96"></span><span data-i18n="legendN">Non-EV</span> · <span class="chip" style="background:#9c36b5"></span><span data-i18n="legendE">EV not charging</span></span>
+      <span data-i18n="legend4">If the walk-in is still charging when the reservation holder arrives (the margin-of-error case) → holder is auto-reallocated, or jumps to queue #1.</span>
+    </div>
+  </div>
+  <div class="panel">
+    <h4><span data-i18n="logTitle">Event log</span><button class="expand-btn" id="expandBtn" data-i18n="expand">⤢ Expand</button></h4>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+ 
+<script>
+(function(){
+  const STR = {
+    en: {
+      title: 'EV Charger Lot — Animated Simulation',
+      subtitle: 'Two-phase reservations: a reserved spot stays open to walk-ins until 5–10 min before arrival (the "hold margin"), then the yellow light protects it. Reservations are prioritized in the queue but never 100% guaranteed — soft enforcement only.',
+      play: '▶ Play', pause: '⏸ Pause', reset: '↺ Reset',
+      addResv: '+ Reservation', addWalkup: '+ Walk-up EV', addIllegal: '+ Illegal park',
+      entrance: '⟶ ENTRANCE', exit: 'EXIT ⟶',
+      queueLabel: 'WAITLIST QUEUE', queueRule: 'priority: displaced resv → resv → walk-in (FIFO)',
+      konbini: 'Konbini (site owner)',
+      legendTitle: 'Legend — reservation lifecycle',
+      legend1: '🟡-dashed border + dim light = reserved, still OPEN — walk-ins may charge here until hold begins',
+      legend2: '🟡 solid + blinking light = HOLD (last 5–10 min before arrival) — protected, walk-ins redirected',
+      legend3: '🟢 = charging · 🔴 = illegal occupation alert',
+      legendR: 'Reserved EV', legendW: 'Walk-up', legendX: 'Unaware car in a held spot', legendN: 'Non-EV', legendE: 'EV not charging',
+      legend4: 'If the walk-in is still charging when the reservation holder arrives (the margin-of-error case) → holder is auto-reallocated, or jumps to queue #1.',
+      logTitle: 'Event log', expand: '⤢ Expand', collapse: '⤡ Collapse',
+      clearBtn: 'Clear ⚠',
+      dayLabel: (day,hh,mm)=>`Day ${day}, ${hh}:${mm}`,
+      lcdNowFree: 'NOW : —  (free)',
+      lcdNowHeld: (id)=>`NOW : HELD for ${id}`,
+      lcdNowOpenTil: (t)=>`NOW : — (open til ${t})`,
+      lcdNowCharging: (id,soc,target)=>`NOW : ${id} ⚡${soc}% →${target}%`,
+      lcdNowIllegal: (id)=>`NOW : ⚠ ${id} ILLEGAL`,
+      lcdNextResv: (id,t,m)=>`NEXT: ${id} resv ${t} ±${m}m`,
+      lcdNextQueue: (id,kind)=>`NEXT: ${id} (${kind} queue)`,
+      lcdNextNone: 'NEXT: —',
+      lcdQ: (n,p)=>`Q: ${n} waiting`+(p? ` · ${p} resv pending`:''),
+      kindResv: 'reservation', kindWalkin: 'walk-in',
+      kindNonEv: 'Non-EV', kindEvIdle: 'EV not charging',
+    },
+    ja: {
+      title: 'EV充電スタンド — アニメーションシミュレーション',
+      subtitle: '2段階予約方式:予約されたスポットは到着5〜10分前まで「保留マージン」として飛び込み利用が可能で、その後は黄色ランプで保護されます。予約は待機列で優先されますが、100%保証ではなく、ソフトエンフォースメント(緩やかな制御)のみです。',
+      play: '▶ 再生', pause: '⏸ 一時停止', reset: '↺ リセット',
+      addResv: '+ 予約', addWalkup: '+ 飛び込みEV', addIllegal: '+ 不正駐車',
+      entrance: '⟶ 入口', exit: '出口 ⟶',
+      queueLabel: '待機列（ウェイトリスト）', queueRule: '優先順位:再割当予約 → 予約 → 飛び込み(先着順)',
+      konbini: 'コンビニ(敷地オーナー)',
+      legendTitle: '凡例 — 予約のライフサイクル',
+      legend1: '🟡破線+薄暗いランプ = 予約済みだがまだOPEN — 保留開始まで飛び込み利用可',
+      legend2: '🟡実線+点滅ランプ = HOLD(到着5〜10分前) — 保護中、飛び込みは他へ案内',
+      legend3: '🟢 = 充電中 · 🔴 = 不正駐車アラート',
+      legendR: '予約EV', legendW: '飛び込み', legendX: '保留中スポットに気づかず駐車した車', legendN: '非EV車', legendE: '充電していないEV',
+      legend4: '予約者到着時に飛び込み車がまだ充電中の場合(誤差の範囲)→予約者は自動的に再割当されるか、待機列の先頭(#1)に入ります。',
+      logTitle: 'イベントログ', expand: '⤢ 展開', collapse: '⤡ 折りたたむ',
+      clearBtn: '解除 ⚠',
+      dayLabel: (day,hh,mm)=>`${day}日目 ${hh}:${mm}`,
+      lcdNowFree: '現在: —（空き）',
+      lcdNowHeld: (id)=>`現在: ${id} のためHELD中`,
+      lcdNowOpenTil: (t)=>`現在: —（${t}までOPEN）`,
+      lcdNowCharging: (id,soc,target)=>`現在: ${id} ⚡${soc}%→${target}%`,
+      lcdNowIllegal: (id)=>`現在: ⚠ ${id} 不正`,
+      lcdNextResv: (id,t,m)=>`次: ${id} 予約 ${t} ±${m}分`,
+      lcdNextQueue: (id,kind)=>`次: ${id}(${kind}待ち)`,
+      lcdNextNone: '次: —',
+      lcdQ: (n,p)=>`待: ${n}台`+(p? ` ・予約保留${p}件`:''),
+      kindResv: '予約', kindWalkin: '飛び込み',
+      kindNonEv: '非EV車', kindEvIdle: '充電していないEV',
+    }
+  };
+  let lang = 'en';
+  function T(){ return STR[lang]; }
+ 
+  function applyStaticText(){
+    document.querySelectorAll('[data-i18n]').forEach(el=>{
+      const key = el.getAttribute('data-i18n');
+      if(STR[lang][key] !== undefined && typeof STR[lang][key] === 'string') el.textContent = STR[lang][key];
+    });
+    document.getElementById('playBtn').textContent = running ? T().pause : T().play;
+    document.getElementById('expandBtn').textContent = expanded ? T().collapse : T().expand;
+    document.querySelectorAll('.clear-btn').forEach(b=>b.textContent = T().clearBtn);
+  }
+ 
+  const SPOT_DEFS = [
+    {id:'U1', type:'ULTRA 180kW', rate: 2.0},
+    {id:'U2', type:'ULTRA 180kW', rate: 2.0},
+    {id:'S1', type:'SUPER 90kW',  rate: 1.1},
+    {id:'S2', type:'SUPER 90kW',  rate: 1.1},
+    {id:'H1', type:'HYBRID 50kW', rate: 0.6},
+    {id:'H2', type:'HYBRID 50kW', rate: 0.6},
+  ];
+  const SPOT_W = 132, SPOT_GAP = 30, SPOT_X0 = 20;
+  const LANE_Y = 275, PARK_Y = 95, QUEUE_Y = 405;
+  const CAR_SPEED = 3.2, MAX_QUEUE = 6;
+ 
+  const lot = document.getElementById('lot');
+ 
+  const spotEls = SPOT_DEFS.map((def, i) => {
+    const x = SPOT_X0 + i * (SPOT_W + SPOT_GAP);
+    const zone = document.createElement('div');
+    zone.className = 'spot-zone';
+    zone.style.left = x + 'px';
+    zone.innerHTML = `<div class="spot-label">${def.id}</div>`;
+    lot.appendChild(zone);
+ 
+    const charger = document.createElement('div');
+    charger.className = 'charger-unit';
+    charger.style.left = (x + SPOT_W/2 - 15) + 'px';
+    charger.innerHTML = `⚡<div class="charger-light"></div>`;
+    lot.appendChild(charger);
+ 
+    const lcd = document.createElement('div');
+    lcd.className = 'station-lcd';
+    lcd.style.left = x + 'px';
+    lcd.innerHTML = `<div class="lcd-tier">${def.type}</div>
+      <div class="lcd-line lcd-now">NOW : —</div>
+      <div class="lcd-line lcd-next">NEXT: —</div>
+      <div class="lcd-line lcd-dim">Q: 0 waiting</div>`;
+    lot.appendChild(lcd);
+ 
+    return { zone, charger, light: charger.querySelector('.charger-light'),
+             lcd, lcdNow: lcd.children[1], lcdNext: lcd.children[2], lcdQ: lcd.children[3],
+             centerX: x + SPOT_W/2 };
+  });
+ 
+  function spotCarX(i){ return spotEls[i].centerX - 24; }
+ 
+  let simMin = 0, running = false, speed = 5, carSeq = 1, expanded = false;
+  let spots = [], queue = [], pendingReservations = [], logs = [], cars = [];
+  let tickHandle = null;
+ 
+  function fmtClockRaw(m){
+    const day = Math.floor(m/1440)+1;
+    const hh = Math.floor((m%1440)/60).toString().padStart(2,'0');
+    const mm = Math.floor(m%60).toString().padStart(2,'0');
+    return {day,hh,mm};
+  }
+  function fmtClock(m){ const {day,hh,mm} = fmtClockRaw(m); return T().dayLabel(day,hh,mm); }
+  function fmtT(m){ const {hh,mm} = fmtClockRaw(m); return `${hh}:${mm}`; }
+ 
+  // log entries store EN + JA text so switching language re-renders history correctly
+  function log(en, ja, tag){
+    logs.unshift({tMin: simMin, en, ja, tag: tag||null});
+    if(logs.length>90) logs.pop();
+    renderLog();
+  }
+  function tagHtml(tag){
+    if(!tag) return '';
+    const cls = {LOCK:'tag-lock', ALERT:'tag-alert', WAIT:'tag-wait', OK:'tag-ok', CONFLICT:'tag-alert',
+                 HOLD:'tag-lock', 'HOLD-RISK':'tag-wait', 'SOFT-ENFORCE':'tag-alert', RESV:'tag-lock',
+                 'RESV-QUEUED':'tag-wait', REALLOCATED:'tag-lock', 'FRONT-OF-QUEUE':'tag-wait',
+                 'NO-SHOW':'tag-alert', ASSIGNED:'tag-ok', 'PRIORITY-Q':'tag-wait'}[tag] || 'tag-lock';
+    return `<span class="tag ${cls}">${tag}</span>`;
+  }
+  function renderLog(){
+    document.getElementById('log').innerHTML = logs.map(l=>{
+      const {day,hh,mm} = fmtClockRaw(l.tMin);
+      const timeStr = T().dayLabel(day,hh,mm);
+      return `<div class="log-line">[${timeStr}] ${tagHtml(l.tag)}${lang==='ja'?l.ja:l.en}</div>`;
+    }).join('');
+  }
+ 
+  function makeCar(id, kindClass, startX, startY, soc){
+    const el = document.createElement('div');
+    el.className = 'car ' + kindClass;
+    el.innerHTML = `<span class="cid">${id}</span>`;
+    el.style.left = startX + 'px';
+    el.style.top = startY + 'px';
+    lot.appendChild(el);
+    const car = { id, el, x:startX, y:startY, waypoints:[], onArrive:null,
+                  soc: soc !== undefined ? soc : (15 + Math.floor(Math.random()*30)),
+                  target: 80 + Math.floor(Math.random()*20) };
+    cars.push(car);
+    updateSocPill(car, false);
+    return car;
+  }
+  function send(car, waypoints, onArrive){ car.waypoints = waypoints.slice(); car.onArrive = onArrive || null; }
+  function removeCar(car){ car.el.remove(); cars = cars.filter(c=>c!==car); }
+  function socColor(p){ return p<30 ? '#ff6b6b' : p<60 ? '#ffd43b' : '#51e07e'; }
+  function updateSocPill(car, charging){
+    let pill = car.el.querySelector('.soc-pill');
+    if(!pill){ pill = document.createElement('div'); pill.className='soc-pill'; car.el.appendChild(pill); }
+    const p = Math.min(100, Math.round(car.soc));
+    pill.innerHTML = `${charging?'⚡':''}${p}%<span class="socbar"><span class="socfill" style="width:${p}%;background:${socColor(p)}"></span></span>`;
+  }
+  function setZzz(car, on){
+    let z = car.el.querySelector('.zzz');
+    if(on && !z){ z=document.createElement('div'); z.className='zzz'; z.textContent='💤'; car.el.appendChild(z);
+      const pill = car.el.querySelector('.soc-pill'); if(pill) pill.style.display='none'; }
+    if(!on && z){ z.remove(); const pill = car.el.querySelector('.soc-pill'); if(pill) pill.style.display=''; }
+  }
+  function setQBadge(car, pos){
+    let b = car.el.querySelector('.qbadge');
+    if(pos===null){ if(b) b.remove(); const pill = car.el.querySelector('.soc-pill'); if(pill) pill.style.display=''; return; }
+    if(!b){ b=document.createElement('div'); b.className='qbadge'; car.el.appendChild(b); }
+    b.textContent = '#'+pos;
+    const pill = car.el.querySelector('.soc-pill'); if(pill) pill.style.display='none';
+  }
+ 
+  function animLoop(){
+    for(const car of cars){
+      if(car.waypoints.length===0) continue;
+      const wp = car.waypoints[0];
+      const dx = wp.x - car.x, dy = wp.y - car.y;
+      const dist = Math.hypot(dx,dy);
+      if(dist < CAR_SPEED){
+        car.x = wp.x; car.y = wp.y;
+        car.waypoints.shift();
+        if(car.waypoints.length===0 && car.onArrive){ const f=car.onArrive; car.onArrive=null; f(); }
+      } else {
+        car.x += dx/dist*CAR_SPEED;
+        car.y += dy/dist*CAR_SPEED;
+        car.el.style.transform = Math.abs(dy) > Math.abs(dx) ? 'rotate(-90deg)' : 'rotate(0deg)';
+      }
+      car.el.style.left = car.x + 'px';
+      car.el.style.top = car.y + 'px';
+    }
+    requestAnimationFrame(animLoop);
+  }
+  requestAnimationFrame(animLoop);
+ 
+  function driveInToSpot(car, spotIdx, onParked){
+    send(car, [
+      {x: spotCarX(spotIdx), y: LANE_Y},
+      {x: spotCarX(spotIdx), y: PARK_Y}
+    ], ()=>{ car.el.style.transform='rotate(-90deg)'; onParked && onParked(); });
+  }
+  function driveOut(car){
+    send(car, [{x: car.x, y: LANE_Y}, {x: 1060, y: LANE_Y}], ()=>removeCar(car));
+  }
+  function queueSlotXY(i){ return {x: 55 + i*100, y: QUEUE_Y}; }
+  function driveToQueue(car, qIdx, onDone){
+    const p = queueSlotXY(qIdx);
+    send(car, [{x: p.x, y: LANE_Y}, p], onDone);
+  }
+  function reshuffleQueue(){
+    queue.forEach((entry, i)=>{
+      setQBadge(entry.car, i+1);
+      if(entry.car.waypoints.length===0){
+        const p = queueSlotXY(i);
+        if(entry.car.x!==p.x || entry.car.y!==p.y) send(entry.car, [p]);
+      }
+    });
+  }
+ 
+  function queueInsert(entry){
+    if(queue.length >= MAX_QUEUE){
+      log(`Queue full (${MAX_QUEUE}) — ${entry.id} drove off. Lost customer.`,
+          `待機列満杯(${MAX_QUEUE}台) — ${entry.id} は立ち去りました。顧客を失いました。`, 'ALERT');
+      driveOut(entry.car);
+      return false;
+    }
+    let idx = queue.length;
+    for(let i=0;i<queue.length;i++){
+      if(queue[i].prio > entry.prio){ idx = i; break; }
+    }
+    queue.splice(idx, 0, entry);
+    driveToQueue(entry.car, idx, ()=>reshuffleQueue());
+    reshuffleQueue();
+    return true;
+  }
+ 
+  function paintSpot(i){
+    const s = spots[i], v = spotEls[i];
+    v.zone.classList.remove('hold','resv-soon','illegal','charging');
+    v.light.classList.remove('green','yellow','yellowdim','red');
+    if(s.status==='illegal'){
+      v.zone.classList.add('illegal'); v.light.classList.add('red');
+    } else if(s.status==='charging'){
+      v.zone.classList.add('charging'); v.light.classList.add('green');
+      if(s.resv) v.zone.classList.add('resv-soon');
+    } else {
+      if(s.resv && inHold(s)){ v.zone.classList.add('hold'); v.light.classList.add('yellow'); }
+      else if(s.resv){ v.zone.classList.add('resv-soon'); v.light.classList.add('yellowdim'); }
+    }
+  }
+  function paintAll(){ spots.forEach((_,i)=>paintSpot(i)); }
+  function holdStart(s){ return s.resv ? s.resv.windowStart - s.resv.margin : Infinity; }
+  function inHold(s){ return s.resv && simMin >= holdStart(s); }
+ 
+  function renderLCDs(){
+    spots.forEach((s,i)=>{
+      const v = spotEls[i];
+      v.lcdNow.className = 'lcd-line lcd-now';
+      if(s.status==='charging' && s.occupant){
+        const p = Math.min(100, Math.round(s.occupant.car.soc));
+        v.lcdNow.textContent = T().lcdNowCharging(s.occupant.id, p, s.occupant.car.target);
+      } else if(s.status==='illegal' && s.occupant){
+        v.lcdNow.className = 'lcd-line lcd-alert';
+        v.lcdNow.textContent = T().lcdNowIllegal(s.occupant.id);
+      } else if(s.resv && inHold(s)){
+        v.lcdNow.textContent = T().lcdNowHeld(s.resv.id);
+      } else if(s.resv){
+        v.lcdNow.textContent = T().lcdNowOpenTil(fmtT(holdStart(s)));
+      } else {
+        v.lcdNow.textContent = T().lcdNowFree;
+      }
+      if(s.resv){
+        v.lcdNext.textContent = T().lcdNextResv(s.resv.id, fmtT(s.resv.windowStart), s.resv.margin);
+      } else if(queue.length>0){
+        v.lcdNext.textContent = T().lcdNextQueue(queue[0].id, queue[0].prio<2?T().kindResv:T().kindWalkin);
+      } else {
+        v.lcdNext.textContent = T().lcdNextNone;
+      }
+      v.lcdQ.textContent = T().lcdQ(queue.length, pendingReservations.length);
+    });
+  }
+ 
+  function addClearBtn(i){
+    const btn = document.createElement('button');
+    btn.className='clear-btn';
+    btn.textContent=T().clearBtn;
+    btn.style.left = (spotEls[i].centerX - 24) + 'px';
+    btn.style.top = '148px';
+    btn.onclick = ()=>clearIllegal(i);
+    lot.appendChild(btn);
+    spots[i].clearBtn = btn;
+  }
+  function removeClearBtn(i){
+    if(spots[i].clearBtn){ spots[i].clearBtn.remove(); spots[i].clearBtn=null; }
+  }
+ 
+  function freshState(){
+    return SPOT_DEFS.map(d=>({...d, status:'free', occupant:null, resv:null, illegalEnd:null, clearBtn:null, holdAnnounced:false}));
+  }
+  function eligibleIdxForWalkin(){
+    const noResv = spots.map((s,i)=>({s,i})).filter(o=>o.s.status==='free' && !o.s.resv);
+    if(noResv.length) return noResv[Math.floor(Math.random()*noResv.length)].i;
+    const openResv = spots.map((s,i)=>({s,i}))
+      .filter(o=>o.s.status==='free' && o.s.resv && !inHold(o.s))
+      .sort((a,b)=>holdStart(b.s)-holdStart(a.s));
+    return openResv.length ? openResv[0].i : -1;
+  }
+  function anyTrulyFreeIdx(){
+    let i = spots.findIndex(s=>s.status==='free' && !s.resv);
+    if(i>=0) return i;
+    return spots.findIndex(s=>s.status==='free' && s.resv && !inHold(s));
+  }
+ 
+  function startCharging(i, entry){
+    spots[i].status='charging';
+    spots[i].occupant=entry;
+    paintSpot(i);
+  }
+  function freeSpot(i){
+    spots[i].status='free'; spots[i].occupant=null; spots[i].illegalEnd=null;
+    removeClearBtn(i);
+    paintSpot(i);
+    assignFromQueue();
+  }
+ 
+  function assignFromQueue(){
+    if(queue.length===0) return;
+    const i = eligibleIdxForWalkin();
+    if(i<0) return;
+    const entry = queue.shift();
+    setQBadge(entry.car, null);
+    reshuffleQueue();
+    const kindEn = entry.prio<2?'reservation':'walk-in', kindJa = entry.prio<2?'予約':'飛び込み';
+    const openNoteEn = spots[i].resv ? ` (reserved-open until ${fmtT(holdStart(spots[i]))})` : '';
+    const openNoteJa = spots[i].resv ? `（予約OPEN、${fmtT(holdStart(spots[i]))}まで）` : '';
+    log(`${entry.id} (${kindEn}) → ${spots[i].id} from queue front${openNoteEn}.`,
+        `${entry.id}(${kindJa}) → 待機列先頭から ${spots[i].id} へ${openNoteJa}。`, 'ASSIGNED');
+    startCharging(i, entry);
+    send(entry.car, [
+      {x: entry.car.x, y: LANE_Y},
+      {x: spotCarX(i), y: LANE_Y},
+      {x: spotCarX(i), y: PARK_Y}
+    ], ()=>updateSocPill(entry.car,true));
+  }
+ 
+  function spawnReservation(){
+    const id = 'R'+carSeq++;
+    const windowStart = simMin + 15 + Math.floor(Math.random()*20);
+    const margin = 5 + Math.floor(Math.random()*6);
+    const candidates = spots.map((s,i)=>({s,i})).filter(o=>!o.s.resv && o.s.status!=='illegal');
+    if(candidates.length===0){
+      pendingReservations.push({id, windowStart});
+      log(`${id}: all spots already reserved — will arrive ~${fmtClock(windowStart)} and queue WITH PRIORITY.`,
+          `${id}: 全スポットが予約済み — ${fmtClock(windowStart)}頃到着し、優先的に待機列に並びます。`, 'RESV-QUEUED');
+      return;
+    }
+    const pick = candidates[Math.floor(Math.random()*candidates.length)];
+    pick.s.resv = {id, windowStart, margin};
+    paintSpot(pick.i);
+    const occEn = pick.s.status==='charging' ? ` — ${pick.s.occupant.id} is charging there now, that's fine` : '';
+    const occJa = pick.s.status==='charging' ? ` — 現在 ${pick.s.occupant.id} が充電中ですが問題ありません` : '';
+    log(`${id} booked ${pick.s.id} for ~${fmtClock(windowStart)}. Spot stays OPEN to walk-ins until ${fmtT(windowStart - margin)} (hold margin ${margin} min)${occEn}`,
+        `${id} が ${pick.s.id} を ${fmtClock(windowStart)} 頃に予約しました。${fmtT(windowStart-margin)} まではOPEN（飛び込み利用可、保留マージン${margin}分）${occJa}`, 'RESV');
+  }
+ 
+  function spawnWalkup(){
+    const id='W'+carSeq++;
+    const i = eligibleIdxForWalkin();
+    const car = makeCar(id, 'car-walkup', -70, LANE_Y);
+    if(i<0){
+      const entry = {id, kind:'walkup-ev', prio:2, car};
+      if(queueInsert(entry))
+        log(`No usable spot (free ones are held) — walk-in ${id} queues behind reservations.`,
+            `利用可能なスポットなし（空きはHELD中） — 飛び込み ${id} は予約者の後ろに並びます。`, 'WAIT');
+      return;
+    }
+    startCharging(i, {id, kind:'walkup-ev', prio:2, car});
+    const noteEn = spots[i].resv ? ` (reserved-open — ${spots[i].resv.id} arrives ~${fmtT(spots[i].resv.windowStart)}, hopefully done by then)` : '';
+    const noteJa = spots[i].resv ? `（予約OPEN中 — ${spots[i].resv.id} が ${fmtT(spots[i].resv.windowStart)} 頃到着予定、それまでに終わるといいですが）` : '';
+    log(`Walk-up EV ${id} → ${spots[i].id}${noteEn}.`, `飛び込みEV ${id} → ${spots[i].id}${noteJa}。`);
+    driveInToSpot(car, i, ()=>updateSocPill(car,true));
+  }
+ 
+  function spawnIllegal(){
+    const frees = spots.map((s,i)=>({s,i})).filter(o=>o.s.status==='free');
+    if(frees.length===0){
+      log(`Illegal-park attempt — no open spot, drove off.`, `不正駐車の試み — 空きスポットなし、立ち去りました。`);
+      return;
+    }
+    const pick = frees[Math.floor(Math.random()*frees.length)];
+    const isNonEv = Math.random()<0.5;
+    const id = (isNonEv?'N':'E')+carSeq++;
+    const car = makeCar(id, isNonEv?'car-nonev':'car-evidle', -70, LANE_Y);
+    pick.s.status='illegal';
+    pick.s.occupant={id, kind:isNonEv?'non-ev':'ev-not-charging', car};
+    pick.s.illegalEnd = simMin + 30 + Math.floor(Math.random()*40);
+    paintSpot(pick.i);
+    driveInToSpot(car, pick.i, ()=>{ setZzz(car,true); addClearBtn(pick.i); });
+    const heldEn = pick.s.resv && inHold(pick.s) ? ` — and it was HELD for ${pick.s.resv.id}!` : '';
+    const heldJa = pick.s.resv && inHold(pick.s) ? ` — しかも ${pick.s.resv.id} 用にHELD中でした！` : '';
+    const kindEn = isNonEv?'Non-EV':'EV not charging', kindJa = isNonEv?'非EV車':'充電していないEV';
+    log(`${kindEn} ${id} → ${pick.s.id}, red light on${heldEn}.`, `${kindJa} ${id} → ${pick.s.id}、赤ランプ点灯${heldJa}。`, 'ALERT');
+  }
+ 
+  function clearIllegal(i){
+    const s = spots[i];
+    if(s.status!=='illegal') return;
+    log(`Admin cleared ${s.id} (${s.occupant.id}).`, `管理者が ${s.id}（${s.occupant.id}）を解除しました。`);
+    const car = s.occupant.car;
+    if(car){ setZzz(car,false); driveOut(car); }
+    freeSpot(i);
+  }
+ 
+  function reservationArrives(i){
+    const r = spots[i].resv;
+    const id = r.id;
+    spots[i].resv = null;
+    const car = makeCar(id, 'car-reserved', -70, LANE_Y);
+    if(spots[i].status==='free'){
+      startCharging(i, {id, kind:'reserved-ev', prio:1, car});
+      log(`Reserved car ${id} arrived — ${spots[i].id} is ready (hold worked), driving in.`,
+          `予約車 ${id} が到着 — ${spots[i].id} は準備OK（保留成功）、入庫します。`);
+      driveInToSpot(car, i, ()=>updateSocPill(car,true));
+      paintSpot(i);
+      return;
+    }
+    const who = spots[i].occupant ? spots[i].occupant.id : '?';
+    log(`${id} arrived but ${spots[i].id} still occupied by ${who} (margin of error — reservation is not 100%).`,
+        `${id} が到着しましたが ${spots[i].id} はまだ ${who} が使用中（誤差の範囲 — 予約は100%保証ではありません）。`, 'CONFLICT');
+    const alt = anyTrulyFreeIdx();
+    if(alt>=0){
+      startCharging(alt, {id, kind:'reserved-ev', prio:0, car});
+      log(`${id} auto-reallocated to ${spots[alt].id}.`, `${id} は自動的に ${spots[alt].id} へ再割り当てされました。`, 'REALLOCATED');
+      driveInToSpot(car, alt, ()=>updateSocPill(car,true));
+    } else {
+      const entry = {id, kind:'reserved-ev', prio:0, car};
+      if(queueInsert(entry))
+        log(`No free charger — ${id} jumps to queue position #1.`, `空きなし — ${id} は待機列の先頭（#1）に入ります。`, 'FRONT-OF-QUEUE');
+    }
+    paintSpot(i);
+  }
+ 
+  function tick(){
+    simMin += speed;
+    document.getElementById('clock').textContent = fmtClock(simMin);
+ 
+    pendingReservations = pendingReservations.filter(p=>{
+      if(simMin >= p.windowStart){
+        const car = makeCar(p.id, 'car-reserved', -70, LANE_Y);
+        const i = eligibleIdxForWalkin();
+        if(i>=0){
+          startCharging(i, {id:p.id, kind:'reserved-ev', prio:1, car});
+          log(`Pending reservation ${p.id} arrived — ${spots[i].id} available, going straight in.`,
+              `保留中だった予約 ${p.id} が到着 — ${spots[i].id} が空いていたのでそのまま入庫。`);
+          driveInToSpot(car, i, ()=>updateSocPill(car,true));
+        } else {
+          const entry = {id:p.id, kind:'reserved-ev', prio:1, car};
+          if(queueInsert(entry))
+            log(`Pending reservation ${p.id} arrived to a full lot — queued AHEAD of walk-ins.`,
+                `保留中の予約 ${p.id} が満車時に到着 — 飛び込みより優先して並びます。`, 'PRIORITY-Q');
+        }
+        return false;
+      }
+      return true;
+    });
+ 
+    spots.forEach((s,i)=>{
+      if(!s.resv) return;
+      const hs = holdStart(s);
+      if(!s.holdAnnounced && simMin >= hs && simMin < s.resv.windowStart){
+        s.holdAnnounced = true;
+        if(s.status==='free'){
+          log(`${s.id} now HELD for ${s.resv.id} (arrives ~${fmtT(s.resv.windowStart)}) — yellow light on, walk-ins redirected.`,
+              `${s.id} は ${s.resv.id} のためHELD中（到着予定 ${fmtT(s.resv.windowStart)}） — 黄色ランプ点灯、飛び込みは他へ案内。`, 'HOLD');
+        } else if(s.status==='charging'){
+          log(`${s.id} entering hold for ${s.resv.id}, but ${s.occupant.id} is still charging (${Math.round(s.occupant.car.soc)}%→${s.occupant.car.target}%). Might not finish in time.`,
+              `${s.id} は ${s.resv.id} のため保留に入りますが、${s.occupant.id} がまだ充電中（${Math.round(s.occupant.car.soc)}%→${s.occupant.car.target}%）。間に合わない可能性があります。`, 'HOLD-RISK');
+        }
+        paintSpot(i);
+      }
+      const deadline = s.resv.windowStart + 5;
+      if(simMin >= s.resv.windowStart && simMin < deadline){
+        if(Math.random()<0.35){ s.holdAnnounced = false; reservationArrives(i); }
+      } else if(simMin >= deadline){
+        log(`${s.resv.id} missed the 5-min window — hold on ${s.id} released.`,
+            `${s.resv.id} は5分の猶予を過ぎて未到着 — ${s.id} の保留を解除しました。`, 'NO-SHOW');
+        s.resv = null; s.holdAnnounced = false;
+        paintSpot(i);
+        assignFromQueue();
+      }
+    });
+ 
+    if(Math.random()<0.03){
+      const i = spots.findIndex(s=>s.status==='free' && s.resv && inHold(s));
+      if(i>=0){
+        const sid = 'X'+carSeq++;
+        const stealCar = makeCar(sid, 'car-stealer', -70, LANE_Y);
+        log(`${sid} parked in HELD ${spots[i].id} despite the yellow light — no physical block. ${spots[i].resv.id} will be reallocated on arrival.`,
+            `${sid} が黄色ランプにも関わらずHELD中の ${spots[i].id} に駐車 — 物理的な制止はありません。${spots[i].resv.id} は到着時に再割り当てされます。`, 'SOFT-ENFORCE');
+        startCharging(i, {id:sid, kind:'walkup-ev', prio:2, car:stealCar});
+        driveInToSpot(stealCar, i, ()=>updateSocPill(stealCar,true));
+      }
+    }
+ 
+    spots.forEach((s,i)=>{
+      if(s.status==='charging' && s.occupant && s.occupant.car){
+        const car = s.occupant.car;
+        if(car.waypoints.length===0 && Math.abs(car.y - PARK_Y) < 2){
+          car.soc = Math.min(100, car.soc + s.rate * speed);
+          updateSocPill(car, true);
+          if(car.soc >= car.target){
+            log(`${s.occupant.id} reached ${Math.round(car.soc)}% at ${s.id} — unplugging.`,
+                `${s.occupant.id} は ${s.id} で ${Math.round(car.soc)}% に到達 — 充電完了、退出します。`);
+            updateSocPill(car, false);
+            driveOut(car);
+            freeSpot(i);
+          }
+        }
+      }
+      if(s.status==='illegal' && s.illegalEnd!==null && simMin>=s.illegalEnd){
+        log(`${s.occupant.id} left ${s.id} on its own — spot freed.`, `${s.occupant.id} は ${s.id} から自ら立ち去りました — スポットが空きました。`);
+        const car = s.occupant.car;
+        if(car){ setZzz(car,false); driveOut(car); }
+        freeSpot(i);
+      }
+    });
+ 
+    if(Math.random()<0.10) spawnReservation();
+    if(Math.random()<0.14) spawnWalkup();
+    if(Math.random()<0.05) spawnIllegal();
+ 
+    paintAll();
+    renderLCDs();
+  }
+ 
+  function resetSim(){
+    running=false;
+    clearInterval(tickHandle);
+    cars.slice().forEach(removeCar);
+    if(spots.length) spots.forEach((s,i)=>removeClearBtn(i));
+    simMin=0; carSeq=1; queue=[]; pendingReservations=[]; logs=[];
+    spots = freshState();
+    paintAll();
+    renderLCDs();
+    document.getElementById('clock').textContent = fmtClock(0);
+    applyStaticText();
+    log('Simulation reset. Reservations use a two-phase model: OPEN until 5–10 min before arrival, then HELD.',
+        'シミュレーションをリセットしました。予約は2段階方式:到着5〜10分前まではOPEN、その後HELDになります。');
+  }
+ 
+  document.getElementById('playBtn').addEventListener('click', function(){
+    running=!running;
+    this.textContent = running ? T().pause : T().play;
+    if(running) tickHandle = setInterval(tick, 500);
+    else clearInterval(tickHandle);
+  });
+  document.getElementById('resetBtn').addEventListener('click', resetSim);
+  document.getElementById('spawnReserveBtn').addEventListener('click', ()=>{ spawnReservation(); paintAll(); renderLCDs(); });
+  document.getElementById('spawnWalkupBtn').addEventListener('click', ()=>{ spawnWalkup(); paintAll(); renderLCDs(); });
+  document.getElementById('spawnIllegalBtn').addEventListener('click', ()=>{ spawnIllegal(); paintAll(); renderLCDs(); });
+  document.querySelectorAll('.speedBtn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.speedBtn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      speed = parseInt(btn.dataset.speed,10);
+    });
+  });
+  document.getElementById('expandBtn').addEventListener('click', function(){
+    expanded = !expanded;
+    document.getElementById('log').classList.toggle('expanded', expanded);
+    this.textContent = expanded ? T().collapse : T().expand;
+  });
+  document.querySelectorAll('.langBtn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.langBtn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      lang = btn.dataset.lang;
+      applyStaticText();
+      document.getElementById('clock').textContent = fmtClock(simMin);
+      renderLog();
+      renderLCDs();
+    });
+  });
+ 
+  resetSim();
+})();
+</script>
+</body>
+</html>
+ 

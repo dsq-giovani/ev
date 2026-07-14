@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV Charging Lot — Spec v2.4 Simulator</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<header>
+  <h1>⚡ EV Charging Lot — Spec v2.4 Simulator</h1>
+  <div class="subtitle">Deterministic SPEC v2.4 engine · minute-exact branching-timeline rewind · booking-time queue priority</div>
+</header>
+
+<div id="topbar" class="panel">
+  <span id="clock" class="clock">Day 1, 08:00</span>
+  <button id="btnPlay" class="btn btn-primary">▶ Play</button>
+  <button id="btnBack5" class="btn holdbtn" title="Hold to rewind 5×">◀◀5x</button>
+  <button id="btnBack1" class="btn holdbtn" title="Hold to rewind 1×">◀1x</button>
+  <button id="btnFwd5" class="btn holdbtn" title="Hold to fast-forward 5×">▶▶5x</button>
+  <span class="group">
+    <label for="speedInput">Speed ×</label>
+    <input id="speedInput" type="number" min="1" max="600" step="1" value="60">
+    <span class="hint">sim-sec per real-sec</span>
+  </span>
+  <span class="group">
+    <label>Spots</label>
+    <button id="spotCountMinus" class="btn btn-ghost">−</button>
+    <span id="spotCountVal">6</span>
+    <button id="spotCountPlus" class="btn btn-ghost">+</button>
+  </span>
+  <span class="group">
+    <label for="holdBeforeInput">hold −min</label>
+    <input id="holdBeforeInput" type="number" min="0" max="30" step="1" value="5">
+    <label for="graceAfterInput">grace +min</label>
+    <input id="graceAfterInput" type="number" min="2" max="30" step="1" value="5">
+    <span class="hint">changing resets sim</span>
+  </span>
+  <button id="btnReset" class="btn btn-ghost">↺ Reset</button>
+  <label class="group"><input id="autoTrafficToggle" type="checkbox"> Auto traffic</label>
+</div>
+
+<div id="actionbar" class="panel">
+  <span id="bookForm" class="group">
+    <label for="bookTime">📅 Book at</label>
+    <input id="bookTime" type="time" step="60">
+    <span class="time-steppers">
+      <button id="bookTimeUp" class="stepbtn" title="+10 min">▲</button>
+      <button id="bookTimeDown" class="stepbtn" title="−10 min">▼</button>
+    </span>
+    <span class="hint">slot times: every 10 min</span>
+    <label for="bookTargetSoc">target %</label>
+    <input id="bookTargetSoc" type="number" min="50" max="100" value="80">
+    <label for="bookCurrentSoc">now %</label>
+    <input id="bookCurrentSoc" type="number" min="0" max="99" placeholder="rand">
+    <label for="bookDuration">slot min</label>
+    <input id="bookDuration" type="number" min="10" max="120" step="10" value="30">
+    <select id="bookArrival">
+      <option value="early">🏃 early</option>
+      <option value="ontime" selected>🕐 ontime</option>
+      <option value="late">🐢 late</option>
+      <option value="noshow">👻 noshow</option>
+    </select>
+    <select id="bookUser"><option value="">new user</option></select>
+    <button id="btnBook" class="btn btn-primary">📅 Book</button>
+    <span id="bookError"></span>
+  </span>
+  <span id="walkinForm" class="group">
+    <select id="walkinPolicy">
+      <option value="random" selected>partial: random</option>
+      <option value="accept">partial: accept</option>
+      <option value="decline">partial: decline</option>
+    </select>
+    <button id="btnWalkin" class="btn btn-spawn">+ 🚗 Walk-in</button>
+  </span>
+  <button id="btnIllegal" class="btn btn-danger">+ 🚫 Illegal park</button>
+  <button id="btnStealer" class="btn btn-danger">+ 😈 Stealer</button>
+</div>
+
+<div id="lot">
+  <div id="rowTop" class="spot-row"></div>
+  <div id="lane">
+    <span id="entranceLabel">⟶ entrance</span>
+    <span id="exitLabel">exit ⟶</span>
+  </div>
+  <div id="rowBottom" class="spot-row"></div>
+  <div id="queueZone">
+    <div id="queueHeader">WAITLIST QUEUE · 0/6 · P0 → P1 → P2 · holders ranked by booking time</div>
+    <div id="queueSlots"></div>
+  </div>
+  <div id="konbini">🏪 Konbini — queue guests shop while they wait</div>
+  <div id="carLayer"></div>
+</div>
+
+<div id="panels">
+  <div id="resPanel" class="panel"><h4>Reservations</h4><div id="resList"></div></div>
+  <div id="logPanel" class="panel"><h4>Event log <button id="btnLogExpand" class="btn btn-ghost">⤢</button></h4><div id="log"></div></div>
+  <div id="metricsPanel" class="panel"><h4>Metrics — ★ Open-Phase Capture</h4><div id="metricsGrid"></div></div>
+</div>
+
+<div id="legend" class="panel">
+  <h4>Legend</h4>
+  <div class="legend-row">
+    <span><span class="dot l-off"></span> off = no upcoming reservation</span>
+    <span><span class="dot l-dim"></span> dim yellow = reserved later, OPEN now (free to use until deadline)</span>
+    <span><span class="dot l-hold"></span> blinking yellow = HELD / pre-claimed (do not enter)</span>
+    <span><span class="dot l-charge"></span> green = charging</span>
+    <span><span class="dot l-illegal"></span> blinking red = illegal occupation</span>
+  </div>
+  <div class="legend-row">
+    <span><span class="chip kind-R">R</span> reservation holder</span>
+    <span><span class="chip kind-W">W</span> walk-in</span>
+    <span><span class="chip kind-X">X</span> stealer</span>
+    <span><span class="chip kind-N">N</span> non-EV squatter</span>
+    <span><span class="chip kind-E">E</span> EV not charging</span>
+  </div>
+  <div class="legend-row">
+    queue: reservations always before walk-ins — holders ranked by when they BOOKED, walk-ins by arrival ·
+    click a charging car to unplug early · click a queued car to toggle 🛍 shopping · Clear button appears on illegal cars ·
+    paused actions advance time by 1 min · bookings are atomic (single-threaded sim; spec §9 concurrency out of scope)
+  </div>
+</div>
+
+<script src="sim.js"></script>
+</body>
+</html>
